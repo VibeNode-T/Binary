@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>이진법의 비밀 — 당신이 생각하는 숫자는?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;500;600&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink-night:#120d24;
+    --ink-night-2:#1c1638;
+    --ink-night-3:#261f47;
+    --gold:#c9a24b;
+    --gold-bright:#ecce85;
+    --gold-dim:#8a713a;
+    --parchment:#f3e9d6;
+    --parchment-dim:#cfc3a8;
+    --wine:#6e2140;
+    --violet-glow:#9a7fd1;
+    --shadow-deep: 0 20px 60px rgba(0,0,0,0.55);
+    --radius-frame: 18px;
+  }
+
+  * { box-sizing: border-box; }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  }
+
+  html,body{
+    margin:0; padding:0; min-height:100%;
+    background:
+      radial-gradient(ellipse at 50% -10%, rgba(154,127,209,0.18), transparent 60%),
+      radial-gradient(ellipse at 15% 110%, rgba(110,33,64,0.25), transparent 55%),
+      var(--ink-night);
+    color: var(--parchment);
+    font-family: 'EB Garamond', serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .stars{
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(243,233,214,0.5) 50%, transparent 51%),
+      radial-gradient(1px 1px at 80% 15%, rgba(243,233,214,0.35) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 60% 70%, rgba(243,233,214,0.4) 50%, transparent 51%),
+      radial-gradient(1px 1px at 30% 85%, rgba(243,233,214,0.3) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 90% 60%, rgba(243,233,214,0.35) 50%, transparent 51%),
+      radial-gradient(1px 1px at 45% 40%, rgba(243,233,214,0.25) 50%, transparent 51%);
+    opacity:0.8;
+  }
+
+  .app{
+    position: relative; z-index: 1;
+    min-height: 100vh;
+    display:flex; flex-direction:column; align-items:center;
+    padding: 28px 16px 60px;
+  }
+
+  .brand{
+    text-align:center; margin-bottom: 22px;
+  }
+  .brand .eyebrow{
+    font-family:'Cinzel', serif;
+    letter-spacing: 0.35em;
+    font-size: 11px;
+    color: var(--gold-dim);
+    text-transform: uppercase;
+  }
+  .brand h1{
+    font-family: 'Cinzel Decorative', serif;
+    font-weight: 700;
+    font-size: clamp(26px, 6vw, 38px);
+    margin: 6px 0 0;
+    color: var(--gold-bright);
+    text-shadow: 0 0 18px rgba(201,162,75,0.35);
+  }
+
+  .stage-wrap{
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .frame{
+    position: relative;
+    background: linear-gradient(180deg, var(--ink-night-2), var(--ink-night-3));
+    border-radius: var(--radius-frame);
+    border: 1px solid rgba(201,162,75,0.35);
+    box-shadow: var(--shadow-deep), inset 0 0 0 1px rgba(0,0,0,0.3);
+    padding: 26px 20px 24px;
+    overflow: hidden;
+  }
+  .frame::before{
+    content:"";
+    position:absolute; inset: 8px;
+    border: 1px solid rgba(201,162,75,0.22);
+    border-radius: 12px;
+    pointer-events:none;
+  }
+  .corner{
+    position:absolute; width: 26px; height: 26px; opacity:0.65;
+  }
+  .corner svg{ width:100%; height:100%; }
+  .corner.tl{ top: 10px; left: 10px; }
+  .corner.tr{ top: 10px; right: 10px; transform: scaleX(-1); }
+  .corner.bl{ bottom: 10px; left: 10px; transform: scaleY(-1); }
+  .corner.br{ bottom: 10px; right: 10px; transform: scale(-1,-1); }
+
+  /* progress dots */
+  .progress{
+    display:flex; justify-content:center; gap: 8px;
+    margin-bottom: 18px;
+  }
+  .progress .dot{
+    width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(207,195,168,0.25);
+    border: 1px solid rgba(201,162,75,0.4);
+    transition: all 0.3s ease;
+  }
+  .progress .dot.done{ background: var(--gold); border-color: var(--gold); }
+  .progress .dot.active{ background: var(--gold-bright); border-color: var(--gold-bright); box-shadow: 0 0 8px rgba(236,206,133,0.8); transform: scale(1.25); }
+
+  .panel{ display:none; text-align:center; }
+  .panel.active{ display:block; animation: fadeSlide 0.5s ease; }
+
+  @keyframes fadeSlide{
+    from{ opacity:0; transform: translateY(10px); }
+    to{ opacity:1; transform: translateY(0); }
+  }
+
+  /* INTRO */
+  #panel-intro p{
+    color: var(--parchment-dim);
+    font-size: 17px;
+    line-height: 1.7;
+    max-width: 440px;
+    margin: 0 auto 22px;
+  }
+  #panel-intro .hint{
+    font-size: 14px;
+    color: var(--gold-dim);
+    font-style: italic;
+    margin-bottom: 26px;
+  }
+
+  .btn{
+    font-family: 'Cinzel', serif;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    padding: 13px 28px;
+    border-radius: 999px;
+    border: 1px solid var(--gold);
+    background: linear-gradient(180deg, rgba(201,162,75,0.18), rgba(201,162,75,0.05));
+    color: var(--gold-bright);
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease;
+  }
+  .btn:hover{ background: linear-gradient(180deg, rgba(201,162,75,0.3), rgba(201,162,75,0.1)); box-shadow: 0 0 16px rgba(201,162,75,0.35); }
+  .btn:active{ transform: scale(0.97); }
+  .btn:focus-visible{ outline: 2px solid var(--violet-glow); outline-offset: 3px; }
+
+  .btn.primary{
+    background: linear-gradient(180deg, var(--gold), var(--gold-dim));
+    color: var(--ink-night);
+    border-color: var(--gold-bright);
+    font-weight: 600;
+  }
+  .btn.primary:hover{ box-shadow: 0 0 20px rgba(236,206,133,0.55); }
+
+  .btn.ghost{
+    background: transparent;
+    color: var(--parchment-dim);
+    border-color: rgba(207,195,168,0.3);
+  }
+  .btn.ghost:hover{ border-color: var(--gold); color: var(--gold-bright); box-shadow:none; }
+
+  /* CARD PANELS */
+  .card-label{
+    font-family:'Cinzel', serif;
+    font-size: 12px;
+    letter-spacing: 0.25em;
+    color: var(--gold-dim);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .card-question{
+    font-size: 18px;
+    color: var(--parchment);
+    margin: 0 0 16px;
+  }
+  .card-question b{ color: var(--gold-bright); }
+
+  .number-grid{
+    background: rgba(0,0,0,0.22);
+    border: 1px solid rgba(201,162,75,0.25);
+    border-radius: 12px;
+    padding: 12px 6px;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 3px 2px;
+    margin-bottom: 22px;
+  }
+  .number-grid span{
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    line-height: 1.2;
+    color: var(--parchment-dim);
+    padding: 3px 0;
+  }
+
+  .choice-row{
+    display:flex; gap: 12px; justify-content:center; flex-wrap: wrap;
+  }
+  .choice-row .btn{ min-width: 130px; }
+
+  /* REVEAL */
+  #panel-reveal .eyebrow2{
+    font-family:'Cinzel', serif;
+    font-size: 12px;
+    letter-spacing: 0.3em;
+    color: var(--gold-dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .medallion{
+    position: relative;
+    width: 180px; height: 180px;
+    margin: 8px auto 22px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .medallion .rays{
+    position:absolute; inset:0;
+    background: conic-gradient(from 0deg, rgba(201,162,75,0.0), rgba(201,162,75,0.28), rgba(201,162,75,0.0) 20%);
+    border-radius: 50%;
+    animation: spin 9s linear infinite;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+  .medallion .ring{
+    position:absolute; inset: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--gold);
+    box-shadow: 0 0 30px rgba(201,162,75,0.4), inset 0 0 20px rgba(201,162,75,0.15);
+    background: radial-gradient(circle, rgba(38,31,71,0.9), rgba(18,13,36,0.95));
+  }
+  .medallion .age-number{
+    position: relative; z-index: 2;
+    font-family: 'Cinzel Decorative', serif;
+    font-weight: 900;
+    font-size: 56px;
+    color: var(--gold-bright);
+    text-shadow: 0 0 20px rgba(236,206,133,0.6);
+  }
+  .sparkle{
+    position:absolute; width:4px; height:4px; border-radius:50%;
+    background: var(--gold-bright);
+    opacity:0;
+    box-shadow: 0 0 6px 1px rgba(236,206,133,0.9);
+  }
+  .sparkle.show{ animation: pop 1.1s ease-out forwards; }
+  @keyframes pop{
+    0%{ opacity:0; transform: translate(0,0) scale(0.4); }
+    15%{ opacity:1; }
+    100%{ opacity:0; transform: translate(var(--dx), var(--dy)) scale(1); }
+  }
+
+  #panel-reveal .lead{
+    font-size: 18px;
+    color: var(--parchment);
+    margin: 0 0 4px;
+  }
+  #panel-reveal .lead b{ color: var(--gold-bright); }
+  #panel-reveal .sub{
+    font-size: 14px; color: var(--parchment-dim); margin-bottom: 22px; font-style: italic;
+  }
+
+  .explain{
+    text-align: left;
+    background: rgba(0,0,0,0.22);
+    border: 1px solid rgba(201,162,75,0.25);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin: 0 0 22px;
+    display:none;
+    font-size: 15px;
+    color: var(--parchment-dim);
+    line-height: 1.65;
+  }
+  .explain.open{ display:block; animation: fadeSlide 0.4s ease; }
+  .explain h3{
+    font-family:'Cinzel', serif;
+    font-size: 13px;
+    letter-spacing: 0.15em;
+    color: var(--gold-bright);
+    text-transform: uppercase;
+    margin: 0 0 10px;
+  }
+  .receipt{
+    font-family: 'Cinzel', serif;
+    font-size: 15px;
+    color: var(--parchment);
+    margin: 10px 0 0;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(201,162,75,0.35);
+  }
+  .receipt .row{ display:flex; justify-content:space-between; padding: 2px 0; }
+  .receipt .total{ color: var(--gold-bright); font-weight: 600; border-top: 1px solid rgba(201,162,75,0.4); margin-top: 6px; padding-top: 6px; }
+
+  .button-row{ display:flex; gap: 10px; justify-content:center; flex-wrap: wrap; }
+
+  footer.note{
+    margin-top: 22px;
+    text-align:center;
+    color: rgba(207,195,168,0.45);
+    font-size: 12.5px;
+    max-width: 460px;
+    line-height: 1.6;
+  }
+
+  @media (min-width: 600px){
+    .frame{ padding: 36px 40px 32px; }
+    .number-grid{ grid-template-columns: repeat(10, 1fr); }
+    .number-grid span{ font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div class="stars" aria-hidden="true"></div>
+
+<div class="app">
+  <div class="brand">
+    <div class="eyebrow">2진법으로 펼치는</div>
+    <h1>당신이 생각하는 숫자는?</h1>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="progress" id="progress" aria-hidden="true"></div>
+
+    <div class="frame">
+      <div class="corner tl"><svg viewBox="0 0 40 40"><path d="M2 38 C2 15 15 2 38 2" fill="none" stroke="#c9a24b" stroke-width="1.5"/></svg></div>
+      <div class="corner tr"><svg viewBox="0 0 40 40"><path d="M2 38 C2 15 15 2 38 2" fill="none" stroke="#c9a24b" stroke-width="1.5"/></svg></div>
+      <div class="corner bl"><svg viewBox="0 0 40 40"><path d="M2 38 C2 15 15 2 38 2" fill="none" stroke="#c9a24b" stroke-width="1.5"/></svg></div>
+      <div class="corner br"><svg viewBox="0 0 40 40"><path d="M2 38 C2 15 15 2 38 2" fill="none" stroke="#c9a24b" stroke-width="1.5"/></svg></div>
+
+      <!-- INTRO -->
+      <div class="panel active" id="panel-intro">
+        <div class="card-label">1부터 99까지</div>
+        <p>1부터 99 사이의 숫자를 하나 마음속에 떠올려 보세요. 아무에게도 말하지 말고, 그저 생각만 하면 됩니다. 이제 일곱 장의 신비한 카드를 펼칠 것입니다. 각 카드를 보고, 당신이 생각한 숫자가 그 안에 적혀 있는지만 답해 주세요. 대답을 모두 듣고 나면, 아무것도 묻지 않고도 당신이 생각한 숫자를 정확히 맞혀 보이겠습니다.</p>
+        <div class="hint">그 비밀은&nbsp;— 이진법(2進法)에 숨어 있습니다.</div>
+        <button class="btn primary" id="btn-start">카드를 펼친다</button>
+      </div>
+
+      <!-- CARD PANELS (7 placeholders, filled by JS) -->
+      <div class="panel" id="panel-card">
+        <div class="card-label" id="card-label"></div>
+        <p class="card-question">당신이 생각한 숫자가 <b>이 카드</b> 안에 있습니까?</p>
+        <div class="number-grid" id="number-grid"></div>
+        <div class="choice-row">
+          <button class="btn primary" id="btn-yes">예, 있습니다</button>
+          <button class="btn ghost" id="btn-no">아니요, 없습니다</button>
+        </div>
+      </div>
+
+      <!-- REVEAL -->
+      <div class="panel" id="panel-reveal">
+        <div class="eyebrow2">일곱 개의 답이 말해준 것</div>
+        <div class="medallion" id="medallion">
+          <div class="rays" aria-hidden="true"></div>
+          <div class="ring" aria-hidden="true"></div>
+          <div class="age-number" id="age-number" aria-live="polite">--</div>
+        </div>
+        <p class="lead">당신이 생각한 숫자는 <b id="age-inline">--</b> 입니다.</p>
+        <p class="sub">틀렸다면, 처음부터 다시 한 번 카드를 펼쳐 보세요.</p>
+
+        <div class="explain" id="explain">
+          <h3>비밀의 정체</h3>
+          <p>각 카드에는 저마다 하나의 숫자, <b>카드값</b>이 숨어 있습니다. 첫 카드는 1, 다음은 2, 4, 8, 16, 32, 64 — 두 배씩 커지는 숫자들이죠. 어떤 숫자든 이 카드값들을 몇 개 골라 더하면 만들 수 있습니다. 이것이 바로 이진법입니다. 당신이 "있다"고 답한 카드들의 값만 모두 더하면, 그 합이 곧 당신이 처음 생각한 숫자와 같아집니다.</p>
+          <div class="receipt" id="receipt"></div>
+        </div>
+
+        <div class="button-row">
+          <button class="btn ghost" id="btn-explain">비밀 보기</button>
+          <button class="btn primary" id="btn-restart">다시 마술하기</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer class="note">1에서 99 사이 어떤 숫자로든 시도해 보세요. 카드에 적힌 숫자를 하나하나 확인하지 않아도, 이진법의 원리가 답을 스스로 찾아냅니다.</footer>
+</div>
+
+<script>
+(function(){
+  const CARD_VALUES = [1,2,4,8,16,32,64];
+  const MAX_N = 99;
+  let idx = 0;
+  let sum = 0;
+  let chosen = [];
+
+  const progressEl = document.getElementById('progress');
+  const panelIntro = document.getElementById('panel-intro');
+  const panelCard = document.getElementById('panel-card');
+  const panelReveal = document.getElementById('panel-reveal');
+  const cardLabel = document.getElementById('card-label');
+  const numberGrid = document.getElementById('number-grid');
+  const ageNumber = document.getElementById('age-number');
+  const ageInline = document.getElementById('age-inline');
+  const explainBox = document.getElementById('explain');
+  const receiptBox = document.getElementById('receipt');
+  const medallion = document.getElementById('medallion');
+
+  function buildProgress(){
+    progressEl.innerHTML = '';
+    for(let i=0;i<CARD_VALUES.length;i++){
+      const d = document.createElement('div');
+      d.className = 'dot';
+      progressEl.appendChild(d);
+    }
+  }
+  function updateProgress(){
+    const dots = progressEl.querySelectorAll('.dot');
+    dots.forEach((d,i)=>{
+      d.classList.remove('active','done');
+      if(i < idx) d.classList.add('done');
+      else if(i === idx) d.classList.add('active');
+    });
+  }
+
+  function showPanel(panel){
+    [panelIntro, panelCard, panelReveal].forEach(p=>p.classList.remove('active'));
+    panel.classList.add('active');
+  }
+
+  function numbersForCard(value){
+    const nums = [];
+    for(let n=1; n<=MAX_N; n++){
+      if(n & value) nums.push(n);
+    }
+    return nums;
+  }
+
+  function renderCard(){
+    updateProgress();
+    const value = CARD_VALUES[idx];
+    cardLabel.textContent = '카드 ' + (idx+1) + ' / ' + CARD_VALUES.length;
+    numberGrid.innerHTML = '';
+    numbersForCard(value).forEach(n=>{
+      const span = document.createElement('span');
+      span.textContent = n;
+      numberGrid.appendChild(span);
+    });
+    showPanel(panelCard);
+  }
+
+  function nextStep(said_yes){
+    const value = CARD_VALUES[idx];
+    if(said_yes){
+      sum += value;
+      chosen.push(value);
+    }
+    idx++;
+    if(idx < CARD_VALUES.length){
+      renderCard();
+    }else{
+      updateProgress();
+      reveal();
+    }
+  }
+
+  function reveal(){
+    ageNumber.textContent = sum;
+    ageInline.textContent = sum;
+    // receipt
+    if(chosen.length === 0){
+      receiptBox.innerHTML = '<div class="row"><span>선택한 카드 없음</span><span>0</span></div>';
+    } else {
+      let html = '';
+      chosen.forEach(v=>{
+        html += '<div class="row"><span>카드값 ' + v + '</span><span>+' + v + '</span></div>';
+      });
+      html += '<div class="row total"><span>합계 (당신의 숫자)</span><span>' + sum + '</span></div>';
+      receiptBox.innerHTML = html;
+    }
+    explainBox.classList.remove('open');
+    document.getElementById('btn-explain').textContent = '비밀 보기';
+    showPanel(panelReveal);
+    burstSparkles();
+  }
+
+  function burstSparkles(){
+    const old = medallion.querySelectorAll('.sparkle');
+    old.forEach(s=>s.remove());
+    const count = 14;
+    for(let i=0;i<count;i++){
+      const s = document.createElement('div');
+      s.className = 'sparkle';
+      const angle = (Math.PI * 2 * i) / count;
+      const dist = 70 + Math.random()*30;
+      const dx = Math.cos(angle)*dist;
+      const dy = Math.sin(angle)*dist;
+      s.style.setProperty('--dx', dx + 'px');
+      s.style.setProperty('--dy', dy + 'px');
+      s.style.left = '50%';
+      s.style.top = '50%';
+      medallion.appendChild(s);
+      requestAnimationFrame(()=> s.classList.add('show'));
+    }
+  }
+
+  function restart(){
+    idx = 0; sum = 0; chosen = [];
+    buildProgress();
+    renderCard();
+  }
+
+  document.getElementById('btn-start').addEventListener('click', ()=>{
+    buildProgress();
+    renderCard();
+  });
+  document.getElementById('btn-yes').addEventListener('click', ()=> nextStep(true));
+  document.getElementById('btn-no').addEventListener('click', ()=> nextStep(false));
+  document.getElementById('btn-restart').addEventListener('click', restart);
+  document.getElementById('btn-explain').addEventListener('click', (e)=>{
+    const isOpen = explainBox.classList.toggle('open');
+    e.target.textContent = isOpen ? '비밀 숨기기' : '비밀 보기';
+  });
+
+  buildProgress();
+})();
+</script>
+</body>
+</html>
